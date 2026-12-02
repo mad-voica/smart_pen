@@ -53,7 +53,8 @@ def main():
     pos = np.array([256.0, 256.0])   # pen position in pixels
     vel = np.zeros(2)                # m/s
     timelast = datetime.now()
-    vals_last = [13, -33]
+    init_line = read_line()
+    vals_last = np.array([init_line[6], init_line[7]])
 
     while True:
         values = read_line()
