@@ -7,8 +7,10 @@ Serial Input Taken:
 
 Somehow turn that into handwriting, probably on OpenCV display
 
-@author Rishaan Bansal
+@author Rishaan Bansal, Gauri Mutha
 """
+
+#@TODO: @Gauri Mutha or @Rishaan Bansal - Use py_bluetooth.py to integrate into this script and call it py_demo3.py and change the description above lol
 
 import serial
 import cv2
