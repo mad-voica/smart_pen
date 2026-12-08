@@ -13,7 +13,7 @@ WINDOW, FEATURES, HOP, HZ = 64, 10, 5, 100
 DILATIONS = (1, 2, 4, 8)
 CONTEXT = 2 * sum(DILATIONS)
 TRAJECTORY_WEIGHT = 0.025
-
+LOOKAHEAD = 0
 
 def load_split(split, accelerometer=1):
     # only load trusted pickle files. Channel order is an explicit assumption.
@@ -48,7 +48,7 @@ def windows(records, norm):
     xs, ys, masks = [], [], []
     for s, d in records:
         s = (s - norm['mean']) / norm['std']; d = d / norm['output_scale']
-        padded = np.pad(s, ((WINDOW-1, 0), (0, 0)), mode='edge')
+        padded = np.pad(s,  ((WINDOW - 1 - LOOKAHEAD, LOOKAHEAD), (0, 0)), mode='edge')
         for end in range(HOP, len(s)+HOP, HOP):
             # Repeat final sensor value for partial block; mask padded targets.
             k = min(end, len(s)); start = end-HOP
@@ -88,7 +88,7 @@ def full_sequences(records, norm):
 
         padded = np.pad(
             s,
-            ((CONTEXT, 0), (0, 0)),
+            ((CONTEXT - LOOKAHEAD, LOOKAHEAD), (0, 0)),
             mode='edge'
         )
 
