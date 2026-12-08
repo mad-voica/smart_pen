@@ -8,7 +8,7 @@ from tensorflow import keras
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'dataset'
-MODELS = ROOT / 'models'
+MODELS = ROOT / 'models_exp8'
 WINDOW, FEATURES, HOP, HZ = 64, 10, 5, 100
 DILATIONS = (1, 2, 4, 8)
 CONTEXT = 2 * sum(DILATIONS)
@@ -142,6 +142,18 @@ def evaluate(records, norm, predict, name, plot=True):
     for i, (s,d) in enumerate(records):
         x, _, _ = windows([(s,d)], norm)
         pred = predict(x).reshape(-1,2)[:len(d)] * norm['output_scale']
+        # save predictions from the first sample
+        if i == 0:
+            pen_down = np.ones(len(pred))
+            data = np.column_stack((pred, pen_down))
+
+            np.savetxt(
+                ROOT / 'pen_data.csv',
+                data,
+                delimiter=',',
+                header='dx,dy,pen_down',
+                comments=''
+            )
         # Ground truth is relative to the start of each isolated recording.
         true_path = np.cumsum(d, axis=0); path = np.cumsum(pred, axis=0)
         errors.append(np.sum((path-true_path)**2,axis=1)); endpoints.append(np.linalg.norm(path[-1]-true_path[-1])); step_errors.append(np.sum((pred-d)**2,axis=1))
