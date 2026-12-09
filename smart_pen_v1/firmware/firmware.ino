@@ -1,4 +1,3 @@
-
 #include <Arduino_LSM9DS1.h>
 #include <ArduinoBLE.h>
 
@@ -13,7 +12,7 @@ BLEService penService(SERVICE_UUID);
 BLECharacteristic penData(
   CHAR_UUID,
   BLERead | BLENotify,
-  20,
+  21,
   true
 );
 
@@ -23,9 +22,10 @@ struct __attribute__((packed)) SensorPacket {
   int16_t ax, ay, az;
   int16_t gx, gy, gz;
   int16_t mx, my, mz;
+  bool pressed;
 };
 
-static_assert(sizeof(SensorPacket) == 20,
+static_assert(sizeof(SensorPacket) == 21,
               "Incorrect packet size");
 
 SensorPacket packet;
@@ -51,8 +51,13 @@ int16_t encode(float value, float scale) {
   return (int16_t)round(scaled);
 }
 
+int buttonPressed = 0;
+
 void setup() {
   Serial.begin(115200);
+
+  pinMode(3, INPUT_PULLDOWN); // DO NOT CHANGE: BUTTON PIN CONNECTED TO BUTTON TO 3.3V
+  pinMode(4, INPUT_PULLDOWN); // DO NOT CHANGE: D3 SHORTED TO D4, CONNECTED TO BUTTON TO 3.3V
 
   if (!IMU.begin()) {
     Serial.println("IMU FAILED");
@@ -85,6 +90,8 @@ void setup() {
 }
 
 void loop() {
+  buttonPressed = digitalRead(3);
+
   BLE.poll();
 
   if (IMU.accelerationAvailable()) {
@@ -120,6 +127,9 @@ void loop() {
     packet.mx = encode(mx, 10);
     packet.my = encode(my, 10);
     packet.mz = encode(mz, 10);
+
+    // Button pressed - Binary Boolean Value
+    packet.pressed = buttonPressed;
 
     if (BLE.connected()) {
       penData.writeValue(
