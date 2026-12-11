@@ -13,7 +13,7 @@ WINDOW, FEATURES, HOP, HZ = 144, 10, 5, 100 #64 or 80 windows usually
 DILATIONS = (1, 2, 4, 8, 16, 32) #usually stop at 8 or 16
 CONTEXT = 2 * sum(DILATIONS)
 TRAJECTORY_WEIGHT = 0.0025 #usually .025 
-LOOKAHEAD = 30
+LOOKAHEAD = 20
 DIRECTION_WEIGHT = 0.0025 #usually 0.0025
 GRAVITY_COMPENSATION = False
 BINARY_PRESSURE = True
@@ -25,7 +25,7 @@ MAX_JUMP_DISTANCE = 5
 OUTPUT_SCALE = None # Pearson should use original coordinate system, rather than a stretched/squeezed 
                     # normalized system
 
-MODELS = ROOT / 'models_binary_30_future_144w_32dil'
+MODELS = ROOT / 'models_binary_20_future_144w_32dil'
 
 
 def preprocess_sensors(s):
