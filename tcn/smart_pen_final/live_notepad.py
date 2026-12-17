@@ -29,68 +29,75 @@ PRED_UUID = "19b10002-e8f2-537e-4f6c-d104768a1214"
 DEVICE_NAME = "SmartPenTCN"
 
 
-# Existing repository paths
+# Repository paths and verified model profiles
 REPO = Path(__file__).resolve().parent
-
-MODEL_DIR = (
-    REPO / "benchmarks" / "mag_int8"
-    / "tcn_micro_benchmark"
-)
-
-NORMALIZATION = (
-    REPO / "ml" / "real_pen_results" / "expanded"
-    / "physical_mag" / "target_only" / "normalization.npz"
-)
-
 FIRMWARE_DIR = REPO / "embedded" / "live_pen"
-
-
-# Model configuration
-MODEL_METADATA = {
-    "protocol_version": 1,
-    "window": 144,
-    "hop": 5,
-    "lookahead": 30,
-    "hz": 100,
-    "features": 10,
-    "output_quant_scale": 0.0326555110514164,
-    "output_zero_point": 11,
-    "output_scale": [
-        0.6885146498680115,
-        0.6885146498680115
-    ],
-    "output_units": "mm",
-    "model_sha256": (
-        "0ab5e4b02aa306fc4a92c9ecee551dea"
-        "036b5544af8f87d854e8b6a2239c1c33"
-    )
-}
-
-EXPECTED_MEAN = [
-    -0.9213465452194214,
-    -0.20480193197727203,
-    0.32790425419807434,
-    4.880413055419922,
-    0.9630825519561768,
-    1.7131706476211548,
-    52.88669204711914,
-    29.181283950805664,
-    -15.400079727172852,
-    0.8501400947570801
-]
-
-EXPECTED_STD = [
-    0.09543081372976303,
-    0.13453783094882965,
-    0.12347287684679031,
-    19.28902816772461,
-    33.91474151611328,
-    19.536876678466797,
-    63.04376220703125,
-    58.045448303222656,
-    36.95698547363281,
-    0.35693544149398804
-]
+PROFILES = {'mag': {'folder': 'mag_int8',
+         'mean': [-0.9213465452194214,
+                  -0.20480193197727203,
+                  0.32790425419807434,
+                  4.880413055419922,
+                  0.9630825519561768,
+                  1.7131706476211548,
+                  52.88669204711914,
+                  29.181283950805664,
+                  -15.400079727172852,
+                  0.8501400947570801],
+         'meta': {'features': 10,
+                  'hop': 5,
+                  'hz': 100,
+                  'input_quant_scale': 0.17111623287200928,
+                  'input_zero_point': 8,
+                  'lookahead': 30,
+                  'model_sha256': '0ab5e4b02aa306fc4a92c9ecee551dea036b5544af8f87d854e8b6a2239c1c33',
+                  'output_quant_scale': 0.0326555110514164,
+                  'output_scale': [0.6885146498680115, 0.6885146498680115],
+                  'output_units': 'mm',
+                  'output_zero_point': 11,
+                  'protocol_version': 1,
+                  'window': 144},
+         'size': 12440,
+         'std': [0.09543081372976303,
+                 0.13453783094882965,
+                 0.12347287684679031,
+                 19.28902816772461,
+                 33.91474151611328,
+                 19.536876678466797,
+                 63.04376220703125,
+                 58.045448303222656,
+                 36.95698547363281,
+                 0.35693544149398804],
+         'train': 'physical_mag'},
+ 'no_mag': {'folder': 'physical_int8',
+            'mean': [-0.9213465452194214,
+                     -0.20480193197727203,
+                     0.32790425419807434,
+                     4.880413055419922,
+                     0.9630825519561768,
+                     1.7131706476211548,
+                     0.8501400947570801],
+            'meta': {'features': 7,
+                     'hop': 5,
+                     'hz': 100,
+                     'input_quant_scale': 0.17111623287200928,
+                     'input_zero_point': 8,
+                     'lookahead': 30,
+                     'output_quant_scale': 0.03141474351286888,
+                     'output_scale': [0.6885146498680115, 0.6885146498680115],
+                     'output_units': 'mm',
+                     'output_zero_point': 25,
+                     'protocol_version': 1,
+                     'window': 144},
+            'size': 12336,
+            'std': [0.09543081372976303,
+                    0.13453783094882965,
+                    0.12347287684679031,
+                    19.28902816772461,
+                    33.91474151611328,
+                    19.536876678466797,
+                    0.35693544149398804],
+            'train': 'physical'}}
+ACTIVE_MODEL = "mag"
 
 
 def crc8(data):
@@ -114,6 +121,7 @@ class Prediction:
     reset: bool
     values: tuple
     mask: int
+    no_mag: bool = False
 
     def points(self, meta):
 
@@ -150,6 +158,9 @@ class ContactStats:
     samples: int
     pressed: int
     current: bool
+    stationary: int
+    stationary_suppressed: int
+    deadband_suppressed: int
 
 
 def decode(raw):
@@ -180,17 +191,18 @@ def decode(raw):
         a, b = struct.unpack_from("<2H", raw, 8)
 
         return ContactStats(
-            seq, a, b, bool(raw[12])
+            seq, a, b, bool(raw[12]), *struct.unpack_from("<3H", raw, 13)
         )
 
-    if flags not in (0, 1) or raw[18] & 0xe0:
+    if flags not in (0, 1, 2, 3) or raw[18] & 0xe0:
         raise ValueError("Unknown packet flags/mask")
 
     return Prediction(
         seq,
         bool(flags & 1),
         struct.unpack_from("<10b", raw, 8),
-        raw[18]
+        raw[18],
+        bool(flags & 2)
     )
 
 
@@ -302,18 +314,39 @@ def validate_metadata(meta):
     return meta
 
 
-def prepare_firmware():
+def prepare_firmware(model):
+
+    profile = PROFILES[model]
+    MODEL_METADATA = profile["meta"]
+    EXPECTED_MEAN, EXPECTED_STD = profile["mean"], profile["std"]
+    MODEL_DIR = REPO / "benchmarks" / profile["folder"] / "tcn_micro_benchmark"
+    NORMALIZATION = REPO / "ml/real_pen_results/expanded" / profile["train"] / "target_only/normalization.npz"
+    features = MODEL_METADATA["features"]
 
     import numpy as np
 
     source = MODEL_DIR / "model_data.h"
     binary = (MODEL_DIR / "tcn.tflite").read_bytes()
 
-    if (
-        hashlib.sha256(binary).hexdigest()
-        != MODEL_METADATA["model_sha256"]
+    import tensorflow as tf
+    interpreter = tf.lite.Interpreter(model_content=binary)
+    interpreter.allocate_tensors()
+    for detail, shape, scale, zero in (
+        (interpreter.get_input_details()[0], [1, 144, features],
+         MODEL_METADATA["input_quant_scale"], MODEL_METADATA["input_zero_point"]),
+        (interpreter.get_output_details()[0], [1, 5, 2],
+         MODEL_METADATA["output_quant_scale"], MODEL_METADATA["output_zero_point"]),
     ):
-        raise ValueError("TFLite model has changed")
+        if (detail["shape"].tolist() != shape or detail["dtype"] != np.int8
+                or not math.isclose(detail["quantization"][0], scale, rel_tol=1e-6)
+                or detail["quantization"][1] != zero):
+            raise ValueError("Unexpected TFLite tensor configuration")
+    if len(binary) != profile["size"]:
+        raise ValueError("Unexpected model size")
+    digest = hashlib.sha256(binary).hexdigest()
+    if MODEL_METADATA.get("model_sha256", digest) != digest:
+        raise ValueError("Unexpected model SHA256")
+    print(model, "model SHA256:", digest)
 
     initializer = (
         source.read_text(encoding="utf-8")
@@ -344,7 +377,7 @@ def prepare_firmware():
         report["output_shape"],
         report["model_bytes"]
     ) != (
-        "int8", [1, 144, 10], [1, 5, 2], len(binary)
+        "int8", [1, 144, features], [1, 5, 2], len(binary)
     ):
         raise ValueError("Unexpected conversion report")
 
@@ -389,7 +422,22 @@ def prepare_firmware():
 
     target = FIRMWARE_DIR / "model_data.h"
 
+    target.parent.mkdir(parents=True, exist_ok=True)
+    def floats(values):
+        return ", ".join(f"{float(v):.12e}f" for v in values)
+    config = (
+        "#pragma once\n"
+        f"constexpr bool USE_MAG = {'true' if model == 'mag' else 'false'};\n"
+        f"constexpr int FEATURES = {features};\n"
+        f"constexpr float FEATURE_MEAN[FEATURES] = {{{floats(EXPECTED_MEAN)}}};\n"
+        f"constexpr float FEATURE_STD[FEATURES] = {{{floats(EXPECTED_STD)}}};\n"
+        f"constexpr float INPUT_SCALE = {MODEL_METADATA['input_quant_scale']:.12e}f;\n"
+        f"constexpr int INPUT_ZERO = {MODEL_METADATA['input_zero_point']};\n"
+        f"constexpr float OUTPUT_QUANT_SCALE = {MODEL_METADATA['output_quant_scale']:.12e}f;\n"
+        f"constexpr int OUTPUT_ZERO = {MODEL_METADATA['output_zero_point']};\n"
+    )
     shutil.copyfile(source, target)
+    (FIRMWARE_DIR / "model_config.h").write_text(config, encoding="utf-8")
 
     print(f"Validated model and staged {target}")
 
@@ -486,7 +534,7 @@ async def ble_loop(args, emit, stop):
                 return
 
             if not device:
-                raise RuntimeError("SmartPenTCN not found")
+                raise RuntimeError("Smart pen not found")
 
             async with BleakClient(
                 device, timeout=12
@@ -576,7 +624,7 @@ class Notepad:
         self.records = []
         self.links = {}
 
-        root.title("Smart Pen | Live TCN notepad")
+        root.title(f"Smart Pen | {args.model} INT8")
         root.geometry("1000x720")
 
         bar = ttk.Frame(root, padding=8)
@@ -774,6 +822,11 @@ class Notepad:
 
 
     def draw(self, source, p, arrival):
+        if p.no_mag != (self.args.model == "no_mag"):
+            self.links[source] = "MODEL MISMATCH: upload selected firmware"
+            self.down = False
+            return
+
 
         accept, gap, missed = self.tracker.accept(
             p, arrival
@@ -912,7 +965,7 @@ class Notepad:
             line += (
                 f" | {s.samples} sensor rows"
                 f" | {s.inferences} inferences"
-                f" | {s.mag_fresh} fresh mag"
+                f" | No magnetometer"
                 f" | {s.missed} missed ticks"
                 f" | {s.drops} drops"
                 f" | Max invoke: {s.max_invoke_ms:.1f} ms"
@@ -933,6 +986,9 @@ class Notepad:
                 f"\nD3 button: {current}"
                 f" | {c.pressed}/{c.samples} samples pressed"
                 f" | Delayed contact: {delayed}"
+                f" | Stationary: {c.stationary}"
+                f" | Suppressed: {c.stationary_suppressed}"
+                f" | Deadband: {c.deadband_suppressed}"
             )
 
         if now - self.last_packet > 0.5:
@@ -994,12 +1050,13 @@ def main():
         action="store_false"
     )
 
+    p.add_argument("--model", choices=["mag", "no_mag"], default="mag")
     args = p.parse_args()
 
     if args.prepare_firmware:
 
         try:
-            prepare_firmware()
+            prepare_firmware(args.model)
 
         except (
             OSError, ValueError, KeyError, ImportError
@@ -1022,7 +1079,7 @@ def main():
         except ImportError:
             p.error("Install bleak: pip install bleak")
 
-    meta = validate_metadata(MODEL_METADATA)
+    meta = validate_metadata(PROFILES[args.model]["meta"])
 
     root = tk.Tk()
 

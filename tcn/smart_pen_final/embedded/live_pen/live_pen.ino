@@ -17,19 +17,7 @@
 // MODEL NORMALIZATION
 // ============================================================
 
-constexpr float FEATURE_MEAN[10] = {
-  -0.921346545f, -0.204801932f, 0.327904254f,
-  4.88041306f, 0.963082552f, 1.71317065f,
-  52.886692f, 29.181284f, -15.4000797f,
-  0.850140095f
-};
-
-constexpr float FEATURE_STD[10] = {
-  0.0954308137f, 0.134537831f, 0.123472877f,
-  19.2890282f, 33.9147415f, 19.5368767f,
-  63.0437622f, 58.0454483f, 36.9569855f,
-  0.356935441f
-};
+#include "model_config.h"
 
 constexpr float SENSOR_GAIN[9] = {
   1, 1, 1, 1, 1, 1, 1, 1, 1
@@ -66,23 +54,21 @@ constexpr int CONTACT_AUX_PIN = 4;
 constexpr bool ENABLE_STATIONARY_DETECTION = true;
 constexpr bool ENABLE_DEADBAND = false;
 
+// Initial experimental stationary detection thresholds.
 constexpr float ACC_CHANGE_THRESHOLD = 0.025f;
 constexpr float ACC_GRAVITY_TOLERANCE = 0.08f;
 constexpr float GYRO_THRESHOLD = 5.0f;
 
 constexpr unsigned STATIONARY_SAMPLES = 10;
 
+// Four INT8 quantization steps, approximately 0.09 mm.
 constexpr int PEN_UP_DEADBAND = 4;
 constexpr int PEN_DOWN_DEADBAND = 1;
 // ============================================================
 // QUANTIZATION
 // ============================================================
 
-constexpr float INPUT_SCALE = 0.171116233f;
-constexpr int INPUT_ZERO = 8;
-
-constexpr float OUTPUT_QUANT_SCALE = 0.0326555111f;
-constexpr int OUTPUT_ZERO = 11;
+// Quantization comes from model_config.h.
 
 
 // ============================================================
@@ -92,7 +78,7 @@ constexpr int OUTPUT_ZERO = 11;
 constexpr uint32_t PERIOD_US = 10000;
 
 constexpr int WINDOW = 144;
-constexpr int FEATURES = 10;
+
 constexpr int HOP = 5;
 constexpr int LOOKAHEAD = 30;
 constexpr int RING = 256;
@@ -365,7 +351,7 @@ static void acquire() {
 
     // Magnetometer
     if (
-      IMU.magneticFieldAvailable() &&
+      USE_MAG && IMU.magneticFieldAvailable() &&
       IMU.readMagneticField(a, b, c)
     ) {
       raw[6] = a;
@@ -384,13 +370,13 @@ static void acquire() {
     uint8_t down =
       (digitalRead(CONTACT_PIN) == HIGH);
 
-    if (ready[0] && ready[1] && ready[2]) {
+    if (ready[0] && ready[1] && (!USE_MAG || ready[2])) {
 
       Sample s;
 
       // Normalize and quantize unmodified IMU values.
 
-      for (int j = 0; j < 9; j++) {
+      for (int j = 0; j < FEATURES - 1; j++) {
 
         float f =
           raw[AXIS_ORDER[j]] * SENSOR_GAIN[j]
@@ -401,10 +387,10 @@ static void acquire() {
         );
       }
 
-      // Tenth input feature is the binary button.
-      s.q[9] = quantize(
-        ((float)down - FEATURE_MEAN[9])
-        / FEATURE_STD[9]
+      // Final input feature is the binary button.
+      s.q[FEATURES - 1] = quantize(
+        ((float)down - FEATURE_MEAN[FEATURES - 1])
+        / FEATURE_STD[FEATURES - 1]
       );
 
       s.down = down;
@@ -760,7 +746,7 @@ static void infer(uint32_t end) {
 
   makeHeader(
     p,
-    discontinuity ? 1 : 0,
+    (discontinuity ? 1 : 0) | (USE_MAG ? 0 : 2),
     end - LOOKAHEAD - HOP + 1
   );
 
@@ -809,7 +795,7 @@ static void infer(uint32_t end) {
       ++deadbandSuppressed;
     }
 
-    // Quantized zero = 11, NOT integer zero.
+    // Quantized zero is model-specific, NOT integer zero.
 
     p[8 + 2*i] = (uint8_t)qx;
     p[9 + 2*i] = (uint8_t)qy;
@@ -959,8 +945,8 @@ void setup() {
 
   if (BLE.begin()) {
 
-    BLE.setLocalName("SmartPenTCN");
-    BLE.setDeviceName("SmartPenTCN");
+    BLE.setLocalName(USE_MAG ? "SmartPenTCN" : "SmartPenNoMag");
+    BLE.setDeviceName(USE_MAG ? "SmartPenTCN" : "SmartPenNoMag");
 
     BLE.setAdvertisedService(service);
 
