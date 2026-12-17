@@ -1,3 +1,13 @@
-tensorflow>=2.20,<2.22
-numpy>=1.26,<3
-matplotlib>=3.9,<4
+﻿# Communication
+pyserial>=3.5
+bleak>=0.22
+
+# Firmware preparation and quantization
+numpy
+tensorflow>=2.16
+
+# Training and evaluation
+keras>=3
+pandas
+h5py
+matplotlib
