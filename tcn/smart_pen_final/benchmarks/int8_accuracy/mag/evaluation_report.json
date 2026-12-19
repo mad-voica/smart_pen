@@ -1,0 +1,44 @@
+{
+  "model_dir": "C:\\Users\\madal\\OneDrive\\Desktop\\UC Berkeley\\Classes\\final_project\\smart_pen\\tcn\\smart_pen_final\\ml\\real_pen_results\\expanded\\physical_mag\\target_only",
+  "tflite": "C:\\Users\\madal\\OneDrive\\Desktop\\UC Berkeley\\Classes\\final_project\\smart_pen\\tcn\\smart_pen_final\\benchmarks\\mag_int8\\tcn_micro_benchmark\\tcn.tflite",
+  "tflite_sha256": "0ab5e4b02aa306fc4a92c9ecee551dea036b5544af8f87d854e8b6a2239c1c33",
+  "header_verified": true,
+  "model_bytes": 12440,
+  "input_scale": 0.17111623287200928,
+  "input_zero_point": 8,
+  "output_scale": 0.0326555110514164,
+  "output_zero_point": 11,
+  "features": 10,
+  "window": 144,
+  "hop": 5,
+  "lookahead": 30,
+  "reference_parity": {
+    "validation": {
+      "absolute_difference": {
+        "position_rmse": 2.960828435760732e-07,
+        "displacement_rmse": 1.5196549019158567e-09,
+        "endpoint": 6.369356420066197e-08,
+        "shape_rmse": 6.337245006537984e-09,
+        "dtw": 9.327070893405676e-08,
+        "normalized_dtw": 3.7034972311111858e-09,
+        "pearson": 2.178294988830487e-09,
+        "coverage": 0.0
+      },
+      "passed": true
+    },
+    "test": {
+      "absolute_difference": {
+        "position_rmse": 1.8363607523497194e-07,
+        "displacement_rmse": 2.4502946338600395e-09,
+        "endpoint": 2.2637919094847803e-07,
+        "shape_rmse": 8.4070692629723e-09,
+        "dtw": 9.93013813399557e-08,
+        "normalized_dtw": 5.19318069103214e-09,
+        "pearson": 3.4662953618536108e-09,
+        "coverage": 0.0
+      },
+      "passed": true
+    }
+  },
+  "notes": "Exact benchmark TFLite artifact, desktop INT8 interpreter. Tablet-only offline same-writer exploratory evaluation. No retraining, recalibration, GT alignment or paper validation. Input clipping counts repeated window values, not unique samples. Output boundary percentage is not proof of clipping."
+}

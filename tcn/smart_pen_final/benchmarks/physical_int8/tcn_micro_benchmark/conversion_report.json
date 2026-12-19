@@ -1,0 +1,29 @@
+{
+  "model_bytes": 12336,
+  "dtype": "int8",
+  "input_shape": [
+    1,
+    144,
+    7
+  ],
+  "output_shape": [
+    1,
+    5,
+    2
+  ],
+  "operators": [
+    "RESHAPE",
+    "CONV_2D",
+    "CONV_2D",
+    "CONV_2D",
+    "CONV_2D",
+    "CONV_2D",
+    "CONV_2D",
+    "RESHAPE",
+    "STRIDED_SLICE",
+    "FULLY_CONNECTED"
+  ],
+  "calibration_windows": 400,
+  "sample_delta_rmse_mm": 0.030523214489221573,
+  "note": "Eight-window conversion check only, not held-out trajectory accuracy."
+}
